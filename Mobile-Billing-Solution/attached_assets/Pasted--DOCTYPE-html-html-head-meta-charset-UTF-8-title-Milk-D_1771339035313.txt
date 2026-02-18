@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Milk Delivery Ultra Pro 2.0</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+body{font-family: Arial;margin:0;background: linear-gradient(to right,#2c5364,#203a43,#0f2027);color:white;}
+.container{padding:20px;}
+.card{background:white;color:black;padding:20px;border-radius:10px;margin-bottom:20px;}
+button{padding:10px;width:100%;border:none;border-radius:6px;background:#203a43;color:white;margin-top:10px;cursor:pointer;}
+input,select{padding:8px;width:100%;margin-top:5px;}
+.hidden{display:none;}
+h2{text-align:center;}
+canvas{background:white;}
+pre{background:#f2f2f2;color:black;padding:10px;border-radius:5px;}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div id="home">
+<h2>🥛 Milk Delivery App PRO 2.0</h2>
+<button onclick="showOwner()">Owner Login</button>
+<button onclick="showCustomer()">Customer Login</button>
+</div>
+
+<div id="ownerLogin" class="hidden card">
+<h3>Owner Login</h3>
+<input type="password" id="ownerPin" placeholder="Enter Owner PIN">
+<button onclick="ownerLogin()">Login</button>
+<button onclick="goHome()">Back</button>
+</div>
+
+<div id="ownerDash" class="hidden">
+<h2>Owner Dashboard</h2>
+
+<div class="card">
+<h3>Add Customer</h3>
+<input type="text" id="custNameAdd" placeholder="Customer Name">
+<input type="password" id="custPassAdd" placeholder="Password">
+<input type="number" id="custRateAdd" placeholder="Rate per Liter">
+<button onclick="addCustomer()">Add Customer</button>
+</div>
+
+<div class="card">
+<h3>Milk Entry</h3>
+<select id="custSelect"></select>
+<input type="number" id="milkQty" placeholder="Milk in Liter">
+<button onclick="addMilk()">Add Milk</button>
+</div>
+
+<button onclick="toggleDelete()">Show / Hide Delete Customer</button>
+<div class="card hidden" id="deleteCard">
+<h3>Delete Customer</h3>
+<select id="custDeleteSelect"></select>
+<button onclick="deleteCustomer()">Delete Customer</button>
+</div>
+
+<button onclick="logout()">Logout</button>
+</div>
+
+<div id="customerLogin" class="hidden card">
+<h3>Customer Login</h3>
+<input type="text" id="custNameLogin" placeholder="Name">
+<input type="password" id="custPassLogin" placeholder="Password">
+<button onclick="customerLogin()">Login</button>
+<button onclick="goHome()">Back</button>
+</div>
+
+<div id="customerDash" class="hidden">
+<h2 id="custTitle"></h2>
+
+<div class="card">
+<p>Total Milk: <span id="totalMilk"></span> L</p>
+<p>Total Bill: ₹<span id="totalBill"></span></p>
+</div>
+
+<div class="card">
+<h3>Milk Graph</h3>
+<canvas id="milkChart"></canvas>
+<button onclick="downloadExcel()">Download Excel Bill</button>
+<button onclick="downloadPDF()">Download PDF Bill</button>
+<button onclick="printPDF()">Print PDF</button>
+<button onclick="shareWhatsApp()">Share via WhatsApp</button>
+</div>
+
+<div class="card">
+<h3>Message / Notification</h3>
+<button onclick="generateMessage()">Generate Message</button>
+<pre id="custMessage"></pre>
+</div>
+
+<button onclick="logout()">Logout</button>
+</div>
+
+</div>
+
+<script>
+let ownerPIN="1234";
+let customers=JSON.parse(localStorage.getItem("customers"))||[];
+let currentCustomer=null;
+let chart=null;
+
+function saveData(){ localStorage.setItem("customers",JSON.stringify(customers)); }
+function hideAll(){
+ document.getElementById("home").classList.add("hidden");
+ document.getElementById("ownerLogin").classList.add("hidden");
+ document.getElementById("ownerDash").classList.add("hidden");
+ document.getElementById("customerLogin").classList.add("hidden");
+ document.getElementById("customerDash").classList.add("hidden");
+}
+
+function showOwner(){ hideAll(); document.getElementById("ownerLogin").classList.remove("hidden"); }
+function showCustomer(){ hideAll(); document.getElementById("customerLogin").classList.remove("hidden"); }
+function goHome(){ hideAll(); document.getElementById("home").classList.remove("hidden"); }
+
+function ownerLogin(){
+ let pin=document.getElementById("ownerPin").value.trim();
+ if(pin===ownerPIN){ hideAll(); document.getElementById("ownerDash").classList.remove("hidden"); loadCustomers(); }
+ else alert("Wrong PIN");
+}
+
+function logout(){ currentCustomer=null; hideAll(); document.getElementById("home").classList.remove("hidden"); }
+
+function addCustomer(){
+ if(customers.length>=100){ alert("Limit 100 Reached"); return; }
+ let name=custNameAdd.value.trim(), pass=custPassAdd.value.trim(), rate=Number(custRateAdd.value);
+ if(!name||!pass||!rate){ alert("Fill All Fields"); return; }
+ customers.push({name:name,password:pass,rate:rate,totalMilk:0,totalAmount:0,records:[]});
+ saveData(); loadCustomers(); alert("Customer Added");
+ custNameAdd.value=""; custPassAdd.value=""; custRateAdd.value="";
+}
+
+function loadCustomers(){
+ custSelect.innerHTML=""; custDeleteSelect.innerHTML="";
+ customers.forEach((c,i)=>{
+  let opt=document.createElement("option"); opt.value=i; opt.text=c.name; custSelect.add(opt);
+  let opt2=document.createElement("option"); opt2.value=i; opt2.text=c.name; custDeleteSelect.add(opt2);
+ });
+}
+
+function toggleDelete(){ document.getElementById("deleteCard").classList.toggle("hidden"); }
+function deleteCustomer(){
+ let index=custDeleteSelect.value;
+ if(confirm("Are you sure to delete " + customers[index].name + "?")){
+   customers.splice(index,1); saveData(); loadCustomers(); alert("Customer Deleted");
+ }
+}
+
+function addMilk(){
+ let index=custSelect.value, qty=Number(milkQty.value); if(!qty){alert("Enter Qty"); return;}
+ customers[index].totalMilk+=qty;
+ customers[index].totalAmount=customers[index].totalMilk*customers[index].rate;
+ let today=new Date().toLocaleDateString();
+ customers[index].records.push({date:today,qty:qty});
+ saveData(); alert("Milk Added"); milkQty.value="";
+}
+
+function customerLogin(){
+ let name=custNameLogin.value.trim(), pass=custPassLogin.value.trim();
+ let found=customers.find(c=>c.name===name && c.password===pass);
+ if(found){ currentCustomer=found; hideAll(); customerDash.classList.remove("hidden"); custTitle.innerText="Welcome "+found.name; totalMilk.innerText=found.totalMilk; totalBill.innerText=found.totalAmount; generateChart(); }
+ else alert("Wrong Details");
+}
+
+function generateChart(){
+ let labels=[],data=[]; currentCustomer.records.forEach(r=>{ labels.push(r.date); data.push(r.qty); });
+ let ctx=document.getElementById("milkChart").getContext("2d"); if(chart) chart.destroy();
+ chart=new Chart(ctx,{type:"bar",data:{labels:labels,datasets:[{label:"Milk (L)",data:data}] }});
+}
+
+function downloadExcel(){
+ let csv="Date,Milk(L)\n"; currentCustomer.records.forEach(r=>{ csv+=r.date+","+r.qty+"\n"; });
+ csv+="\nTotal Milk,"+currentCustomer.totalMilk+"\nTotal Bill,"+currentCustomer.totalAmount;
+ let blob=new Blob([csv],{type:"text/csv"}); let link=document.createElement("a"); link.href=URL.createObjectURL(blob); link.download=currentCustomer.name+"_Bill.csv"; link.click();
+}
+
+async function downloadPDF(){
+ const { jsPDF } = window.jspdf; const doc = new jsPDF();
+ doc.setFontSize(16); doc.text("Milk Delivery Bill",20,20); doc.setFontSize(12);
+ doc.text("Customer: "+currentCustomer.name,20,30); doc.text("Rate: ₹"+currentCustomer.rate,20,38);
+ let y=50; currentCustomer.records.forEach(r=>{ doc.text(r.date+" "+r.qty+" L",20,y); y+=8; });
+ y+=5; doc.text("Total Milk: "+currentCustomer.totalMilk+" L",20,y); y+=8; doc.text("Total Bill: ₹"+currentCustomer.totalAmount,20,y);
+ doc.save(currentCustomer.name+"_Bill.pdf");
+}
+
+function printPDF(){ window.print(); }
+
+function generateMessage(){ if(!currentCustomer) return;
+ let msg="नमस्कार "+currentCustomer.name+"\nया महिन्यात तुम्हाला "+currentCustomer.totalMilk+" लिटर दूध मिळाले आहे.\nTotal Bill: ₹"+currentCustomer.totalAmount;
+ document.getElementById("custMessage").innerText=msg;
+}
+
+function shareWhatsApp(){
+ if(!currentCustomer) return;
+ let msg=encodeURIComponent("नमस्कार "+currentCustomer.name+"\nTotal Milk: "+currentCustomer.totalMilk+" L\nTotal Bill: ₹"+currentCustomer.totalAmount);
+ window.open("https://wa.me/?text="+msg,"_blank");
+}
+</script>
+</body>
+</html>
